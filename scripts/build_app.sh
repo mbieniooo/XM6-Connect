@@ -52,9 +52,8 @@ chmod 755 "$AGENT"
 # An app extension MUST enter through NSExtensionMain, not a plain main: that entry
 # point is what establishes the extension context ExtensionFoundation reads. Without
 # it the process dies at bootstrap with "Unrecognized extension type", chronod's
-# descriptor query fails, and the widget/control never appear in the gallery even
-# though pluginkit happily lists them (Apple's own widget
-# appexes import _NSExtensionMain, ours did not). Xcode sets this for appex targets.
+# descriptor query fails, and the widget never appears in the gallery even though
+# pluginkit lists it. Xcode sets this for appex targets.
 "$SWIFTC" "${COMMON[@]}" -parse-as-library \
   -Xlinker -e -Xlinker _NSExtensionMain \
   -framework AppIntents -framework CoreFoundation -framework SwiftUI -framework WidgetKit \
@@ -65,8 +64,7 @@ chmod 755 "$AGENT"
 
 # Fail the build rather than ship an extension that cannot bootstrap. This exact
 # regression shipped once: pluginkit listed the extension, so it LOOKED registered,
-# while every load crashed and neither the widget nor the Control Center control
-# could ever appear.
+# while every load crashed and the widget could never appear.
 # Read the symbols once and classify the two failures separately. The old form
 # (`nm ... | grep -q`) reported "missing entry point" whenever `nm` ITSELF failed, so a
 # transient read of the just-linked binary looked like a hard defect — it fired twice on
@@ -89,8 +87,8 @@ esac
 # The resident agent is a separate Mach-O in Contents/MacOS; signing the app bundle does
 # not re-sign it, so without this it keeps an ad-hoc signature whose cdhash changes on every
 # build. It is the process that actually touches Bluetooth, so it must be stable too.
-"$CODESIGN" --force --sign "$CODESIGN_IDENTITY" --timestamp=none "$AGENT"
-"$CODESIGN" --force --sign "$CODESIGN_IDENTITY" --timestamp=none \
+"$CODESIGN" --force --sign "$CODESIGN_IDENTITY" --options runtime --timestamp=none "$AGENT"
+"$CODESIGN" --force --sign "$CODESIGN_IDENTITY" --options runtime --timestamp=none \
   --entitlements "$ROOT/Sources/XM6ConnectWidget/entitlements.plist" "$WIDGET"
 # Keep this assertion next to signing: without the sandbox entitlement pluginkit
 # does not list this extension on the CLT-only test machine.
@@ -99,7 +97,7 @@ if ! "$CODESIGN" -d --entitlements :- "$WIDGET" 2>/dev/null \
   echo "error: widget extension is missing com.apple.security.app-sandbox" >&2
   exit 1
 fi
-"$CODESIGN" --force --sign "$CODESIGN_IDENTITY" --timestamp=none \
+"$CODESIGN" --force --sign "$CODESIGN_IDENTITY" --options runtime --timestamp=none \
   --entitlements "$ROOT/Sources/XM6ConnectApp/entitlements.plist" "$APP"
 SIGNED_WIDGET_ENTITLEMENTS="$(mktemp -t xm6connect-widget-entitlements)"
 SIGNED_HOST_ENTITLEMENTS="$(mktemp -t xm6connect-host-entitlements)"
@@ -118,4 +116,16 @@ if /usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups' "$S
   exit 1
 fi
 "$CODESIGN" --verify --deep --strict "$APP"
+for item in "agent:$AGENT" "widget:$WIDGET" "app:$APP"; do
+  name="${item%%:*}"
+  path="${item#*:}"
+  if ! signature_details="$("$CODESIGN" -d --verbose=2 "$path" 2>&1)"; then
+    echo "error: could not inspect $name signature" >&2
+    exit 1
+  fi
+  if ! grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\(([^)]*,)?runtime(,[^)]*)?\)' <<<"$signature_details"; then
+    echo "error: $name signature is missing the hardened runtime flag" >&2
+    exit 1
+  fi
+done
 echo "Build complete: $APP"

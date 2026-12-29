@@ -74,6 +74,37 @@ func testBuildScriptSignsAdHocUnlessAsked() -> Bool {
         && script.contains("signing identity: $CODESIGN_IDENTITY")
 }
 
+func testEverySignatureUsesTheHardenedRuntime() -> Bool {
+    guard let script = repositorySource("scripts/build_app.sh") else { return false }
+    let joined = script.replacingOccurrences(of: "\\\n", with: " ")
+    let commands = joined.components(separatedBy: "\n").filter { $0.contains("$CODESIGN") && $0.contains("--sign") }
+    return commands.count == 3 && commands.allSatisfy { $0.contains("--options runtime") }
+        && !script.contains("*runtime*")
+        && script.contains("flags=")
+}
+
+func testWorkflowActionsArePinnedToCommits() -> Bool {
+    let workflows = repositoryRoot.appendingPathComponent(".github/workflows")
+    guard let files = try? FileManager.default.contentsOfDirectory(at: workflows, includingPropertiesForKeys: [.isRegularFileKey]) else { return false }
+    let yaml = files.filter { ["yml", "yaml"].contains($0.pathExtension) }
+    guard !yaml.isEmpty else { return false }
+    var usesCount = 0
+    for file in yaml {
+        guard let source = try? String(contentsOf: file, encoding: .utf8) else { return false }
+        for line in source.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("- uses:") || trimmed.hasPrefix("uses:") else { continue }
+            usesCount += 1
+            let value = trimmed.replacingOccurrences(of: "^-\\s*uses:", with: "", options: .regularExpression)
+            let reference = value.split(separator: "#", maxSplits: 1).first?.trimmingCharacters(in: .whitespaces) ?? ""
+            guard let at = reference.lastIndex(of: "@") else { return false }
+            let commit = reference[reference.index(after: at)...]
+            guard commit.range(of: "^[0-9a-fA-F]{40}$", options: .regularExpression) != nil else { return false }
+        }
+    }
+    return usesCount > 0
+}
+
 func testBounceACLHasNoAutomaticReopenInSource() -> Bool {
     // This is textual because IOBluetoothDevice cannot be observed without hardware.
     // The hardware check is authoritative; keep the production bounce body free of

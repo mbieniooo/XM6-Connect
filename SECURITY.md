@@ -23,8 +23,8 @@ The parts that accept input from other processes are:
     the noise-control, equalizer, speak-to-chat and listening-mode settings, and playback switching.
     It rejects any request with unknown fields or values outside the expected ranges.
   - A playback switch must name a device that the headphones themselves reported.
-- **The `xm6connect://action/...` URL scheme.** The widget and the control send their actions to
-  the menu-bar app through this scheme. The app accepts only the exact action URLs that it
+- **The `xm6connect://action/...` URL scheme.** The widget sends its actions to the menu-bar
+  app through this scheme. The app accepts only the exact action URLs that it
   generates itself and ignores every other URL.
 - **Darwin notifications** in the `user.uid.<your uid>.io.github.mbieniooo.xm6connect.` namespace.
   The agent listens for a fixed set of names in this namespace. Actions arriving this way and

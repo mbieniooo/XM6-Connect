@@ -46,9 +46,8 @@ ditto "$APP" "$DEST"
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 "$LSREGISTER" -f "$DEST"
 # A macOS upgrade rebuilds the pluginkit database and silently drops app extensions
-# outside /Applications. A macOS upgrade can remove the widget and the
-# Control Center control were gone from the gallery while the bundle, its signature
-# and lsregister were all still fine; `pluginkit -a` is what brought them back.
+# outside /Applications. It can remove the widget from the gallery while the bundle,
+# its signature and lsregister are all still fine; `pluginkit -a` brings it back.
 pluginkit -a "$DEST/Contents/PlugIns/XM6ConnectWidget.appex" || true
 # A running widget extension keeps executing the binary it was launched from. Stop it
 # so WidgetKit relaunches it from the bundle just installed.

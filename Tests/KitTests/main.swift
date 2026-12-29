@@ -281,6 +281,8 @@ private func runAllTests() async {
     check(testWidgetDeclaresNoAppIntentOrControl(), "testWidgetDeclaresNoAppIntentOrControl")
     check(testBuildScriptWritesNoBundledLaunchAgent(), "testBuildScriptWritesNoBundledLaunchAgent")
     check(testBuildScriptSignsAdHocUnlessAsked(), "testBuildScriptSignsAdHocUnlessAsked")
+    check(testEverySignatureUsesTheHardenedRuntime(), "testEverySignatureUsesTheHardenedRuntime")
+    check(testWorkflowActionsArePinnedToCommits(), "testWorkflowActionsArePinnedToCommits")
     check(testShippingTextHasNoDevelopmentHistory(), "testShippingTextHasNoDevelopmentHistory")
     check(testNoLegacyIdentifierPrefix(), "testNoLegacyIdentifierPrefix")
     check(testNoTestAgentPostsTheProductionNotification(), "testNoTestAgentPostsTheProductionNotification")
